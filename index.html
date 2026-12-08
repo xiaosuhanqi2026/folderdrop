@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#070b12" />
 <meta name="color-scheme" content="dark" />
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%2338bdf8'/><text x='16' y='23' font-size='18' font-family='sans-serif' text-anchor='middle' fill='%23041220'>F</text></svg>" />
-<link rel="stylesheet" href="assets/style.css?v=6" />
+<link rel="stylesheet" href="assets/style.css?v=7" />
 </head>
 <body>
 <div class="app">
@@ -182,7 +182,7 @@
           <input class="input" id="setToken" type="password" placeholder="ghp_… 或 github_pat_…" autocomplete="off" spellcheck="false" />
         </label>
       </div>
-      <p class="hint">在 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Fine-grained tokens</a> 里新建一个，只勾选这一个仓库，权限给 Contents 读写；也可以用 <a href="https://github.com/settings/tokens/new?scopes=repo" target="_blank" rel="noopener">classic token</a> 勾 repo。</p>
+      <p class="hint">Token 只保存在当前浏览器本地，换一个浏览器或换一台设备都要重新填一次。在 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Fine-grained tokens</a> 里新建一个，只勾选这一个仓库，权限给 Contents 读写；也可以用 <a href="https://github.com/settings/tokens/new?scopes=repo" target="_blank" rel="noopener">classic token</a> 勾 repo。</p>
       <div class="set-foot">
         <label class="check"><input type="checkbox" id="setRemember" /> 在本浏览器记住 Token</label>
         <span class="set-msg" id="setMsg"></span>
@@ -240,6 +240,6 @@
 
 <div class="toast-wrap" id="toastWrap"></div>
 
-<script src="assets/app.js?v=6"></script>
+<script src="assets/app.js?v=7"></script>
 </body>
 </html>
