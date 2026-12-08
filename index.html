@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Folderdrop · 把文件夹上传到 GitHub</title>
+<meta name="description" content="拖入整个文件夹，一键提交到 GitHub 仓库，目录结构原样保留。" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%81%3C/text%3E%3C/svg%3E" />
+<link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+
+<div class="glow glow-a"></div>
+<div class="glow glow-b"></div>
+
+<div class="page">
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">📁</div>
+      <div class="brand-text">
+        <h1>Folderdrop</h1>
+        <p>把整个文件夹拖进来，直接提交到 GitHub 仓库</p>
+      </div>
+    </div>
+    <button class="ghost-btn" id="toggleSettings" type="button">
+      <span class="dot" id="connDot"></span>
+      仓库设置
+    </button>
+  </header>
+
+  <section class="panel" id="settingsPanel" hidden>
+    <div class="panel-grid">
+      <label class="field">
+        <span>仓库 <em>owner/repo</em></span>
+        <input id="repoInput" type="text" placeholder="yourname/my-files" autocomplete="off" spellcheck="false" />
+      </label>
+      <label class="field">
+        <span>分支</span>
+        <input id="branchInput" type="text" placeholder="main" autocomplete="off" spellcheck="false" />
+      </label>
+      <label class="field">
+        <span>目标目录 <em>可留空</em></span>
+        <input id="prefixInput" type="text" placeholder="photos" autocomplete="off" spellcheck="false" />
+      </label>
+      <label class="field field-wide">
+        <span>GitHub Token <em>需要该仓库 Contents 读写权限</em></span>
+        <input id="tokenInput" type="password" placeholder="ghp_… 或 github_pat_…" autocomplete="off" spellcheck="false" />
+      </label>
+    </div>
+    <div class="panel-foot">
+      <label class="check">
+        <input type="checkbox" id="rememberInput" />
+        <span>在本浏览器记住 Token</span>
+      </label>
+      <div class="panel-actions">
+        <span class="conn-status" id="connStatus">未验证</span>
+        <button class="btn small" id="verifyBtn" type="button">验证连接</button>
+        <button class="btn small primary" id="saveBtn" type="button">保存设置</button>
+      </div>
+    </div>
+    <p class="panel-note">Token 只保存在你的浏览器里，请求直连 api.github.com，不经过任何中间服务器。</p>
+  </section>
+
+  <section class="dropzone" id="dropzone" tabindex="0">
+    <div class="dz-icon">⤓</div>
+    <h2 class="dz-title">拖入文件或文件夹</h2>
+    <p class="dz-sub">支持多个文件夹、任意层级的嵌套，目录结构原样保留</p>
+    <div class="dz-actions">
+      <button class="btn primary" id="pickFolder" type="button">选择文件夹</button>
+      <button class="btn" id="pickFiles" type="button">选择文件</button>
+    </div>
+    <p class="dz-hint" id="targetHint">拖放区域支持一次拖入多个文件夹</p>
+  </section>
+
+  <section class="list-area" id="listArea" hidden>
+    <div class="list-head">
+      <span id="listSummary">0 个文件</span>
+      <div class="list-tools">
+        <button class="link-btn" id="clearList" type="button">清空列表</button>
+      </div>
+    </div>
+    <div class="file-list" id="fileList"></div>
+  </section>
+
+  <footer class="uploadbar" id="uploadbar" hidden>
+    <div class="progress"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="bar-row">
+      <span id="barText">共 0 个文件</span>
+      <button class="btn primary" id="startUpload" type="button">提交到 GitHub</button>
+    </div>
+  </footer>
+
+  <p class="footnote">
+    单文件上限 100 MB · 每次提交在仓库里只产生一个 commit ·
+    <a href="https://github.com/settings/tokens" target="_blank" rel="noopener">获取 Token</a>
+  </p>
+</div>
+
+<input type="file" id="fileInput" multiple hidden />
+<input type="file" id="folderInput" webkitdirectory directory multiple hidden />
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="assets/app.js"></script>
+</body>
+</html>
