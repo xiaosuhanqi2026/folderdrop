@@ -23,6 +23,7 @@
     fileInput: document.getElementById('fileInput'),
     folderInput: document.getElementById('folderInput'),
     targetHint: document.getElementById('targetHint'),
+    tokenWarn: document.getElementById('tokenWarn'),
     listArea: document.getElementById('listArea'),
     listSummary: document.getElementById('listSummary'),
     fileList: document.getElementById('fileList'),
@@ -30,6 +31,7 @@
     uploadbar: document.getElementById('uploadbar'),
     progressFill: document.getElementById('progressFill'),
     barText: document.getElementById('barText'),
+    barPct: document.getElementById('barPct'),
     startUpload: document.getElementById('startUpload'),
     toast: document.getElementById('toast')
   };
@@ -85,6 +87,7 @@
     els.tokenInput.value = cfg.token;
     els.rememberInput.checked = cfg.remember;
     els.connDot.className = 'dot' + (cfg.token ? ' ok' : '');
+    if (els.tokenWarn) els.tokenWarn.hidden = !!cfg.token;
   }
 
   function applyInputs() {
@@ -95,6 +98,7 @@
     cfg.remember = els.rememberInput.checked;
     persist();
     updateTargetHint();
+    if (els.tokenWarn) els.tokenWarn.hidden = !!cfg.token;
   }
 
   function parseRepo(value) {
@@ -117,7 +121,7 @@
 
   function updateTargetHint() {
     var t = parseRepo(cfg.repo);
-    if (!t) { els.targetHint.textContent = '拖放区域支持一次拖入多个文件夹'; return; }
+    if (!t) { els.targetHint.textContent = '文件夹按原路径提交，不会被压平成一层'; return; }
     var where = t.owner + '/' + t.repo + (cfg.prefix ? ' · ' + cfg.prefix.replace(/^\/+|\/+$/g, '') + '/' : '');
     els.targetHint.textContent = '将提交到 ' + where;
   }
@@ -257,6 +261,11 @@
     error: '失败'
   };
 
+  var ICON_FILE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    + '<path d="M14 3H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7z"/><path d="M14 3v4h4"/></svg>';
+  var ICON_WARN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    + '<circle cx="12" cy="12" r="8.4"/><path d="M12 8.4v4.4"/><path d="M12 16.1h.01"/></svg>';
+
   function render() {
     var total = entries.length;
     els.listArea.hidden = total === 0;
@@ -290,11 +299,17 @@
   }
 
   function rowHtml(e) {
+    var full = joinPath(cfg.prefix, e.rel);
+    var cut = full.lastIndexOf('/');
+    var dir = cut >= 0 ? full.slice(0, cut + 1) : '';
+    var name = cut >= 0 ? full.slice(cut + 1) : full;
     var cls = 'file-row' + (e.status === 'error' ? ' error' : '');
     return '<div class="' + cls + '" data-id="' + e.id + '">'
-      + '<span class="fr-icon">' + (e.status === 'error' ? '⚠' : '📄') + '</span>'
-      + '<span class="fr-path" title="' + escapeHtml(e.error || joinPath(cfg.prefix, e.rel)) + '">'
-      + escapeHtml(joinPath(cfg.prefix, e.rel)) + '</span>'
+      + '<span class="fr-icon">' + (e.status === 'error' ? ICON_WARN : ICON_FILE) + '</span>'
+      + '<span class="fr-path" title="' + escapeHtml(e.error || full) + '">'
+      + (dir ? '<span class="fr-dir">' + escapeHtml(dir) + '</span>' : '')
+      + '<span class="fr-name">' + escapeHtml(name) + '</span>'
+      + '</span>'
       + '<span class="fr-size">' + formatSize(e.size) + '</span>'
       + '<span class="fr-status ' + e.status + '">' + (STATUS_TEXT[e.status] || '') + '</span>'
       + '</div>';
@@ -312,7 +327,9 @@
     var total = entries.length || 1;
     var settled = 0;
     entries.forEach(function (e) { if (e.status === 'done' || e.status === 'error') settled++; });
-    els.progressFill.style.width = Math.round((settled / total) * 100) + '%';
+    var pct = Math.round((settled / total) * 100);
+    els.progressFill.style.width = pct + '%';
+    if (els.barPct) els.barPct.textContent = pct + '%';
   }
 
   /* ---------------- GitHub API ---------------- */
@@ -526,9 +543,10 @@
     if (old) old.remove();
     var div = document.createElement('div');
     div.id = 'commitBanner';
-    div.style.cssText = 'margin-top:12px;font-size:13px;color:#8b93a7;';
-    div.innerHTML = '提交成功 · <a href="' + url + '" target="_blank" rel="noopener" style="color:#9c90ff;text-decoration:none">在 GitHub 查看提交</a> · '
-      + '<a href="https://github.com/' + target.owner + '/' + target.repo + '" target="_blank" rel="noopener" style="color:#9c90ff;text-decoration:none">打开仓库</a>';
+    div.className = 'commit-banner';
+    div.innerHTML = '<span class="cb-ok">提交成功</span>'
+      + '<a href="' + url + '" target="_blank" rel="noopener">在 GitHub 查看提交</a>'
+      + '<a href="https://github.com/' + target.owner + '/' + target.repo + '" target="_blank" rel="noopener">打开仓库</a>';
     els.listArea.appendChild(div);
   }
 
@@ -577,6 +595,11 @@
       toast('设置已保存', 'ok');
     });
     els.verifyBtn.addEventListener('click', verify);
+    els.tokenWarn.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      openSettings();
+      els.tokenInput.focus();
+    });
     els.rememberInput.addEventListener('change', function () {
       applyInputs();
     });
