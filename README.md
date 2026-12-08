@@ -4,6 +4,8 @@
 
 没有服务器、没有数据库，所有请求从浏览器直连 `api.github.com`，用你自己的 Token 授权，部署在 GitHub Pages 上就能给别人用。
 
+**线上地址**：https://xiaosuhanqi2026.github.io/folderdrop/
+
 ## 功能
 
 - **文件夹直传**：拖拽文件夹到页面，或用「选择文件夹」按钮（`webkitdirectory`），自动递归读取所有子目录
