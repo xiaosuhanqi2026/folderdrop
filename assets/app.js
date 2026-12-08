@@ -324,7 +324,7 @@
     if (state.bannerOff) {
       banner.classList.remove('show');
     } else if (!cfg.token) {
-      $('#bannerText').textContent = '还没配置 GitHub Token，提交前需要先完成设置。';
+      $('#bannerText').textContent = '这个浏览器还没保存 GitHub Token，点「去设置」填入就能提交（换个浏览器或换台设备要各填一次）。';
       banner.classList.add('show');
     } else if (!parseRepo(cfg.repo)) {
       $('#bannerText').textContent = '还没填写仓库地址（格式 owner/repo），无法提交。';
@@ -1051,6 +1051,6 @@
   bind();
   render();
   if (!cfg.token || !parseRepo(cfg.repo)) {
-    setTimeout(function () { toast('先在“设置”里填好仓库和 Token，再拖文件进来', ''); }, 700);
+    setTimeout(function () { openSettings(); }, 500);
   }
 })();
