@@ -405,8 +405,8 @@
     empty.classList.toggle('hide', !isEmpty);
     if (isEmpty) {
       if (entries.length === 0) {
-        $('#emptyTitle').textContent = '把文件夹拖进窗口';
-        $('#emptyText').textContent = '直接拖进来，里面的目录结构会原样保留；也可以点下面的按钮选文件夹。文件不会离开浏览器，直到你点“提交到 GitHub”。';
+        $('#emptyTitle').textContent = '公司文件库还是空的';
+        $('#emptyText').textContent = '把文件夹拖进窗口，里面的目录结构会原样保留；也可以点下面的按钮选。提交后公司同事打开这个网址就能看到。';
       } else {
         $('#emptyTitle').textContent = '没有匹配的文件';
         $('#emptyText').textContent = '当前筛选或搜索条件下没有结果，换个分类或清空搜索试试。';
@@ -638,7 +638,7 @@
             return gh('/repos/' + target.owner + '/' + target.repo + '/git/commits', {
               method: 'POST',
               body: JSON.stringify({
-                message: '上传 ' + ok.length + ' 个文件（Folderdrop）' + (cfg.prefix ? ' → ' + cfg.prefix : ''),
+                message: '上传 ' + ok.length + ' 个文件（公司文件）' + (cfg.prefix ? ' → ' + cfg.prefix : ''),
                 tree: newTree.sha,
                 parents: [base.commit]
               })
@@ -687,13 +687,30 @@
     var body = $('#pvBody');
 
     if (isImage(e)) {
-      body.innerHTML = '<img class="pv-img" src="' + thumbFor(e) + '" alt="" />';
+      body.innerHTML = '<div class="pv-tip">点一下图片可放大到原始尺寸，再点还原</div>' +
+        '<div class="pv-zoom"><img src="' + thumbFor(e) + '" alt="" /></div>';
+      var zoom = body.querySelector('.pv-zoom');
+      zoom.addEventListener('click', function (ev) {
+        if (ev.target && ev.target.tagName === 'IMG') zoom.classList.toggle('zoom');
+      });
     } else if ((e.file.type || '').indexOf('video/') === 0) {
       body.innerHTML = '<video class="pv-video" controls src="' + URL.createObjectURL(e.file) + '"></video>';
     } else if ((e.file.type || '').indexOf('audio/') === 0) {
       body.innerHTML = '<div class="pv-audio"><audio controls src="' + URL.createObjectURL(e.file) + '"></audio></div>';
     } else if (e.file.type === 'application/pdf') {
       body.innerHTML = '<iframe class="pv-frame" src="' + URL.createObjectURL(e.file) + '"></iframe>';
+    } else if (/^(MD|MARKDOWN)$/.test(extOf(e.rel)) && e.size < 1024 * 1024) {
+      body.innerHTML = '<pre class="pv-text">读取中…</pre>';
+      var rm = new FileReader();
+      rm.onload = function () { body.innerHTML = '<div class="pv-md">' + renderMd(String(rm.result)) + '</div>'; };
+      rm.onerror = function () { body.innerHTML = '<div class="pv-none">读取失败</div>'; };
+      rm.readAsText(e.file);
+    } else if (/^(CSV|TSV)$/.test(extOf(e.rel)) && e.size < 3 * 1024 * 1024) {
+      body.innerHTML = '<pre class="pv-text">读取中…</pre>';
+      var rc = new FileReader();
+      rc.onload = function () { body.innerHTML = renderTable(String(rc.result), extOf(e.rel) === 'TSV'); };
+      rc.onerror = function () { body.innerHTML = '<div class="pv-none">读取失败</div>'; };
+      rc.readAsText(e.file);
     } else if (isText(e) && e.size < 512 * 1024) {
       body.innerHTML = '<pre class="pv-text">读取中…</pre>';
       var r = new FileReader();
@@ -702,9 +719,115 @@
       r.readAsText(e.file);
     } else {
       body.innerHTML = '<div class="pv-none">这个类型没法在浏览器里预览<br>' + fmtSize(e.size) + ' · ' + esc(e.file.type || '未知类型') +
-        '<br>可以先下载到本地打开。</div>';
+        '<br>可以先下载到本地打开。' +
+        '<div class="pv-act"><button class="ghost" type="button" id="pvNoneDl">下载到本地</button></div></div>';
+      var nd = $('#pvNoneDl');
+      if (nd) nd.addEventListener('click', function () { downloadEntry(id); });
     }
     openModal('#previewModal');
+  }
+
+  /* 简易 Markdown 渲染：够看标题、列表、代码、引用、链接和表格 */
+  function renderMd(src) {
+    var lines = String(src).replace(/\r\n?/g, '\n').split('\n');
+    var out = [];
+    var i = 0;
+    var inline = function (t) {
+      var s = esc(t);
+      s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+      s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      s = s.replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>');
+      s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+      return s;
+    };
+    while (i < lines.length) {
+      var line = lines[i];
+      if (/^```/.test(line)) {
+        i++;
+        var buf = [];
+        while (i < lines.length && !/^```/.test(lines[i])) { buf.push(esc(lines[i])); i++; }
+        i++;
+        out.push('<pre><code>' + buf.join('\n') + '</code></pre>');
+        continue;
+      }
+      var hm = /^(#{1,4})\s+(.*)$/.exec(line);
+      if (hm) { out.push('<h' + hm[1].length + '>' + inline(hm[2]) + '</h' + hm[1].length + '>'); i++; continue; }
+      if (/^\s*([-*_])\1{2,}\s*$/.test(line)) { out.push('<hr>'); i++; continue; }
+      if (/^>\s?/.test(line)) {
+        var q = [];
+        while (i < lines.length && /^>\s?/.test(lines[i])) { q.push(inline(lines[i].replace(/^>\s?/, ''))); i++; }
+        out.push('<blockquote>' + q.join('<br>') + '</blockquote>');
+        continue;
+      }
+      if (/^\s*(\d+\.|[-*+])\s+/.test(line)) {
+        var ordered = /^\s*\d+\./.test(line);
+        var items = [];
+        while (i < lines.length && /^\s*(\d+\.|[-*+])\s+/.test(lines[i])) {
+          items.push('<li>' + inline(lines[i].replace(/^\s*(\d+\.|[-*+])\s+/, '')) + '</li>');
+          i++;
+        }
+        out.push('<' + (ordered ? 'ol' : 'ul') + '>' + items.join('') + '</' + (ordered ? 'ol' : 'ul') + '>');
+        continue;
+      }
+      if (/\|/.test(line) && i + 1 < lines.length && /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(lines[i + 1])) {
+        var cells = function (row) {
+          return row.replace(/^\s*\|/, '').replace(/\|\s*$/, '').split('|');
+        };
+        var head = cells(line);
+        i += 2;
+        var body = [];
+        while (i < lines.length && /\|/.test(lines[i]) && lines[i].trim()) {
+          body.push('<tr>' + cells(lines[i]).map(function (c) { return '<td>' + inline(c.trim()) + '</td>'; }).join('') + '</tr>');
+          i++;
+        }
+        out.push('<table><thead><tr>' + head.map(function (c) { return '<th>' + inline(c.trim()) + '</th>'; }).join('') + '</tr></thead><tbody>' + body.join('') + '</tbody></table>');
+        continue;
+      }
+      if (!line.trim()) { i++; continue; }
+      var para = [];
+      while (i < lines.length && lines[i].trim() && !/^(#{1,4}\s|```|>|\s*(\d+\.|[-*+])\s)/.test(lines[i])) {
+        para.push(inline(lines[i]));
+        i++;
+      }
+      out.push('<p>' + para.join('<br>') + '</p>');
+    }
+    return out.join('');
+  }
+
+  /* 简易 CSV/TSV 表格预览 */
+  function renderTable(src, tsv) {
+    var sep = tsv ? '\t' : ',';
+    var rows = [];
+    var cell = '';
+    var row = [];
+    var inQ = false;
+    var text = String(src).replace(/\r\n?/g, '\n');
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i];
+      if (inQ) {
+        if (ch === '"') {
+          if (text[i + 1] === '"') { cell += '"'; i++; } else { inQ = false; }
+        } else { cell += ch; }
+      } else if (ch === '"') {
+        inQ = true;
+      } else if (ch === sep) {
+        row.push(cell); cell = '';
+      } else if (ch === '\n') {
+        row.push(cell); rows.push(row); row = []; cell = '';
+      } else { cell += ch; }
+      if (rows.length > 400) break;
+    }
+    if (cell || row.length) { row.push(cell); rows.push(row); }
+    if (!rows.length) return '<div class="pv-none">这个表格是空的</div>';
+    var head = rows[0];
+    var body = rows.slice(1);
+    return '<div class="pv-csv"><table><thead><tr>' +
+      head.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') +
+      '</tr></thead><tbody>' +
+      body.map(function (r) {
+        return '<tr>' + head.map(function (_, ci) { return '<td>' + esc(r[ci] == null ? '' : r[ci]) + '</td>'; }).join('') + '</tr>';
+      }).join('') +
+      '</tbody></table></div>';
   }
 
   function pvStep(delta) {
